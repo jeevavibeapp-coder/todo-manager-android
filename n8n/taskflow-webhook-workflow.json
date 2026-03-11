@@ -1,0 +1,67 @@
+{
+  "name": "TaskFlow - ToDo Sync Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "taskflow-todo",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.action }}",
+              "operation": "equal",
+              "value2": "add"
+            }
+          ]
+        }
+      },
+      "name": "Action Router",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const body = $input.first().json.body;\nconst action = body.action;\nconst task = body.task;\nconst tasks = body.tasks;\nconst timestamp = body.timestamp;\n\nreturn [{\n  json: {\n    action,\n    task,\n    tasks,\n    timestamp,\n    processed_at: new Date().toISOString(),\n    status: 'received'\n  }\n}];"
+      },
+      "name": "Process Payload",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, action: $json.action, timestamp: $json.processed_at }) }}"
+      },
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [900, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[ { "node": "Process Payload", "type": "main", "index": 0 } ]]
+    },
+    "Process Payload": {
+      "main": [[ { "node": "Respond OK", "type": "main", "index": 0 } ]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "description": "Receives task events (add/update/delete/sync) from TaskFlow Android app and processes them."
+  }
+}
